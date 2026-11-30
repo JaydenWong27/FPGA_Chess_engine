@@ -2,9 +2,14 @@ import random
 import chess
 from pathlib import Path
 from model.encode import from_board
-from model.engine_model import PST, evaluate
+from model.engine_model import PST, evaluate, material, pst_score, eval_delta
 from model.constants import MATE_BOUND
 from model.reference import random_boards
+from model.perft import POSITIONS
+
+def white_total(board):
+    pos = from_board(board)
+    return material(pos) + pst_score(pos)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,3 +47,31 @@ def test_pst_hex_file():
 def test_eval_material():
     assert evaluate(from_board(chess.Board("4k3/8/8/8/8/8/8/3QK3 w - - 0 1"))) == 895
     assert evaluate(from_board(chess.Board("4k3/8/8/8/8/8/8/3QK3 b - - 0 1"))) == -895
+
+from model.perft import POSITIONS
+
+def test_eval_delta_every_move():
+    boards = [chess.Board(fen) for _, fen, _ in POSITIONS] + random_boards(200, seed=21)
+    for board in boards:
+        before = white_total(board)
+        for m in board.legal_moves:
+            d = eval_delta(board, m)      
+            board.push(m)
+            after = white_total(board)
+            board.pop()
+            assert d == after - before, f"{board.fen()} move {m.uci()}"
+
+
+def test_eval_delta_running_total():
+    rng = random.Random(3)
+    for _ in range(50):
+        board = chess.Board()
+        total = white_total(board)
+        for _ in range(150):
+            moves = list(board.legal_moves)
+            if not moves:
+                break
+            m = rng.choice(moves)
+            total += eval_delta(board, m)
+            board.push(m)
+            assert total == white_total(board), f"{board.fen()}"

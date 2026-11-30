@@ -1,4 +1,5 @@
 from model.constants import VALUE, BB_WHITE, BB_BLACK
+import chess
 
 PAWN_PRINTED = (
      0,  0,  0,  0,  0,  0,  0,  0,
@@ -107,5 +108,36 @@ def pst_score(pos):
             total -= PST[t - 1][sq ^ 56]
     return total
 
+def contrib(white, piece, sq):
 
-# depending on which side so we represent total in negative for black and positive in total for white 
+    if white:
+        return VALUE[piece] + PST[piece - 1][sq]
+    else:
+        return -(VALUE[piece] + PST[piece - 1][sq ^ 56])
+
+def eval_delta(board, move):
+    us = board.turn
+    piece = board.piece_type_at(move.from_square)
+    frm = move.from_square
+    to = move.to_square
+
+    d = -contrib(us, piece, frm)
+
+    new_piece = move.promotion if move.promotion is not None else piece
+    d += contrib(us, new_piece, to)
+
+    if board.is_en_passant(move):
+        victim_sq = to - 8 if us else to + 8    # the pawn that's passed by
+        d -= contrib(not us, chess.PAWN, victim_sq)
+    elif board.piece_at(to) is not None:
+        d -= contrib(not us, board.piece_type_at(to), to)
+
+    if board.is_castling(move):
+        if board.is_kingside_castling(move):
+            rook_from, rook_to = frm + 3, frm + 1   # h-file to f-file
+        else:
+            rook_from, rook_to = frm - 4, frm - 1   # a-file to d-file
+        d -= contrib(us, chess.ROOK, rook_from)
+        d += contrib(us, chess.ROOK, rook_to)
+
+    return d
