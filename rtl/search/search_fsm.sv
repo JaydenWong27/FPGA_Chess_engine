@@ -1,6 +1,8 @@
 module search_fsm 
 import chess_pkg::*;
-(
+# (
+    parameter string PST_FILE = "pst_init.hex"
+    ) (
     input logic clk,
     input logic rst_n,
 
@@ -59,6 +61,8 @@ endfunction
 
 typedef enum logic [3:0] {
     IDLE,
+    ROOT_EVAL,
+    ROOT_WAIT,
     NODE,
     QS_STAND,
     GEN,
@@ -90,6 +94,14 @@ make_move u_make (
     .new_pos(child_pos)
 );
 
+score_t delta;
+
+eval_delta #(.PST_FILE(PST_FILE)) u_delta(
+    .pos(cur.pos),
+    .move(cur.move),
+    .delta(delta)
+);
+
 
 assign king_sq = lsb(cur.pos.bb[BB_KINGS] & cur.pos.bb[BB_WHITE + cur.pos.state.stm]);
 
@@ -105,9 +117,11 @@ logic stand_cut;
 logic tactical;
 logic [7:0] total;
 logic keep;
+score_t stand;
 
+assign stand = cur.pos.state.stm ? -cur.eval_w : cur.eval_w;
 assign keep = mg_move_valid && (!qs || tactical);
-assign stand_cut = (ev_score >= cur.beta) || (ply == MAX_PLY - 1);
+assign stand_cut = (stand >= cur.beta) || (ply == MAX_PLY - 1);
 assign qs = (ply >= root_depth);
 assign tactical = mg_move.flags[2] | mg_move.flags[3];
 assign total = cur.ncap + cur.nquiet;
@@ -115,8 +129,8 @@ assign mg_pos = cur.pos;
 assign ev_pos = cur.pos;
 
 assign mg_start = ((state == NODE) && !qs)
-               || ((state == QS_STAND) && ev_done && !stand_cut);
-assign ev_start = (state == NODE) && qs;
+               || ((state == QS_STAND) && !stand_cut);
+assign ev_start = (state == ROOT_EVAL);
 assign done = state == DONE;
 assign move_we = (state == GEN) && keep;
 assign move_wply = ply;
@@ -158,11 +172,24 @@ always_ff @(posedge clk) begin
                     cur.ncap <= '0;
                     cur.nquiet <= '0;
                     cur.idx <= '0;
+                    cur.eval_w <= '0;
                     ply <= '0;
                     root_depth <= depth;
+                    state <= ROOT_EVAL;
+                end
+            end
+
+            ROOT_EVAL: begin
+                state <= ROOT_WAIT;
+            end
+
+            ROOT_WAIT: begin
+                if (ev_done) begin
+                    cur.eval_w <= cur.pos.state.stm ? -ev_score : ev_score;
                     state <= NODE;
                 end
             end
+
             NODE: begin //decide if this is leaf, one clock and assign alreadypulse
                 if (qs) begin
                     state <= QS_STAND;
@@ -171,16 +198,14 @@ always_ff @(posedge clk) begin
                 end
             end
             QS_STAND: begin
-                if (ev_done) begin
-                    if (stand_cut) begin
-                        result <= ev_score;
-                        state <= RETURN;
-                    end else begin
-                        cur.best <= ev_score;
-                        if (ev_score > cur.alpha)
-                            cur.alpha <= ev_score;
-                        state <= GEN;
-                    end
+                if (stand_cut) begin
+                    result <= stand;
+                    state <= RETURN;
+                end else begin
+                    cur.best <= stand;
+                    if (stand > cur.alpha)
+                        cur.alpha <= stand;
+                    state <= GEN;
                 end
             end
             GEN: begin 
@@ -225,6 +250,7 @@ always_ff @(posedge clk) begin
                 cur.ncap <= '0;
                 cur.nquiet <= '0;
                 cur.idx <= '0;
+                cur.eval_w <= cur.eval_w + delta;
                 ply <= ply + 1;
                 state <= NODE;
 

@@ -33,7 +33,7 @@ initial begin
         checked++;
         if (delta !== exp) begin
             errors++;
-            if (errorcs <= 10)
+            if (errors <= 10)
                 $display("MISMATCH pos=%h move=%h got=%0d exp=%0d", p, m, delta, $signed(exp));
         end
     end

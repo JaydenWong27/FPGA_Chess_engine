@@ -128,6 +128,7 @@ package chess_pkg;
     score_t alpha;
     score_t beta;
     score_t best;
+    score_t eval_w;
     move_t best_move;
     move_t move;
     logic [7:0] ncap;

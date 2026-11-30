@@ -47,7 +47,7 @@ import chess_pkg::*;
     logic [7:0] move_ridx;
     move_t move_rdata;
 
-    search_fsm u_fsm (
+        search_fsm #(.PST_FILE(PST_FILE)) u_fsm (
         .clk(clk),
         .rst_n(rst_n),
 
