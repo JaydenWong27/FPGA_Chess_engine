@@ -10,7 +10,7 @@ import os
 
 from model.constants import CASTLE_KEEP, MASK64
 from model.encode import from_board, flatten, move_from_chess
-from model.engine_model import material, pst_score , evaluate
+from model.engine_model import material, pst_score , evaluate, eval_delta
 from model.reference import random_boards
 from model.perft import POSITIONS
 from model.search import search, Stats
@@ -127,11 +127,24 @@ def gen_search():
                     m = move_from_chess(board, move)
                 f.write(f"{flatten(pos):0132x} {depth:02x} {m:04x} {h16(score)} {stats.nodes:08x}\n")
 
+def gen_eval_delta():
+    os.makedirs(folder / "eval", exist_ok=True)
+    with open(folder / "eval" / "eval_delta.txt", "w") as f:
+        f.write("# position move delta\n")
+        boards = [chess.Board(fen) for _, fen, _ in POSITIONS] + random_boards(200, seed=21)
+        for board in boards:
+            pos = flatten(from_board(board))
+            for m in board.legal_moves:
+                word = move_from_chess(board, m)
+                d    = eval_delta(board, m)
+                f.write(f"{pos:0132x} {word:04x} {h16(d)}\n")
+
 if __name__ == "__main__":
     gen_castle()
     gen_attacks()
     gen_eval()
     gen_movegen()
     gen_search()
+    gen_eval_delta()
 
 
