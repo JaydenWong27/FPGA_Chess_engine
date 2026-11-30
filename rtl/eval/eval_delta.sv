@@ -62,13 +62,13 @@ always_comb begin
     d = d + contrib(us, arrive, to);
 
     if (is_ep)
-        d = d - contrib(!us, 3'd__, ep_sq);
+        d = d - contrib(!us, 3'd0, ep_sq);
     else if (has_victim)
         d = d - contrib(!us,victim, to);
 
     if (is_castle) begin
-        d = d - contrib(us, 3'd__, rook_from);
-        d = d + contrib(us, 3'd__, rook_to);
+        d = d - contrib(us, 3'd3, rook_from);
+        d = d + contrib(us, 3'd3, rook_to);
     end
 
     delta = score_t'(d);
