@@ -11,9 +11,6 @@ import os
 from model.constants import MATE, INF, DRAW, MAX_PLY
 from model.encode import from_board
 from model.engine_model import evaluate
-from model.searchh import order_moves
-import model.search as ms
-
 
 class Stats:
     def __init__(self):
@@ -38,9 +35,9 @@ VICTIM = {None: 0, chess.PAWN: 1, chess.KNIGHT: 2, chess.BISHOP: 3, chess.ROOK: 
 
 def mvv_lva(board, move):
     if board.is_en_passant(move):
-        victim = 
+        victim = chess.PAWN
     else:
-        victim = board.piece_type_at(move.__)
+        victim = board.piece_type_at(move.to_square)
     attacker = board.piece_type_at(move.from_square)
     return VICTIM[victim] * 8 + (7 - attacker)
 
@@ -48,7 +45,7 @@ def order_moves(board):
     def key(m):
         if is_tactical(board, m):
             return (0, -mvv_lva(board, m), hw_key(board, m))  
-        return (___, 0, hw_key(board, m))                      
+        return (1, 0, hw_key(board, m))                      
     return sorted(board.legal_moves, key=key)
 
 def qsearch(board, alpha, beta, ply, stats=None):

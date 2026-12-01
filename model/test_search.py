@@ -70,12 +70,12 @@ def total_nodes(boards, depth):
         st = Stats()
         search(b, depth, st)
         n += st.nodes
-    return name
+    return n
 
-def test_mvv_lva_fwer_nodes(monkeypath):
+def test_mvv_lva_fewer_nodes(monkeypatch):
     boards = random_boards(20, seed=11)
     new = total_nodes(boards, 2)
-    monkeypatch.setattr(ms, "order_moves", old_older)
+    monkeypatch.setattr(ms, "order_moves", old_order)
     old = total_nodes(boards, 2)
     print(f"nodes: old {old}, mvv-lva {new}")
     assert new < old
