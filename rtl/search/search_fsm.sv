@@ -45,7 +45,12 @@ import chess_pkg::*;
     output move_t move_wdata,
     output logic [5:0] move_rply,
     output logic [7:0] move_ridx,
-    input move_t move_rdata
+    input move_t move_rdata,
+
+    output logic sc_we,
+    output logic [7:0] sc_widx,
+    output logic [5:0] sc_wdata,
+    input logic [5:0] sc_rdata
 );
 
 function automatic [5:0] lsb(input logic [63:0] x);
@@ -119,6 +124,34 @@ logic [7:0] total;
 logic keep;
 score_t stand;
 
+logic [2:0] att_idx, vic_idx;
+logic vic_found;
+logic [2:0] victim;
+logic [5:0] mvv;
+
+always_comb begin
+    att_idx = '0;
+    vic_idx = '0;
+    vic_found = 1'b0;
+    for (int i = 0; i <= 5; i++) begin
+        if (cur.pos.bb[i][mg_move.from_sq])
+            att_idx = i;
+        if (cur.pos.bb[i][mg_move.to_sq]) begin
+            vic_idx = i;
+            vic_found = 1'b1;
+        end
+    end
+
+    if (mg_move.flags == FLAG_EN_PASSANT_CAPTURE)
+        victim = 3'd1;
+    else if (vic_found)
+        victim = vic_idx + 3'd1;
+    else   
+        victim = 3'd0;
+
+    mvv = {victim, 3'b000} + (6'd6 - att_idx);
+end
+
 assign stand = cur.pos.state.stm ? -cur.eval_w : cur.eval_w;
 assign keep = mg_move_valid && (!qs || tactical);
 assign stand_cut = (stand >= cur.beta) || (ply == MAX_PLY - 1);
@@ -142,6 +175,10 @@ assign frame_we = state == PUSH;
 assign frame_waddr = ply;
 assign frame_wdata = cur;
 assign frame_raddr = ply - 1;
+
+assign sc_we = 1'b0;
+assign sc_widx = '0;
+assign sc_wdata = '0;
 
 score_t up_score;
 score_t new_best;

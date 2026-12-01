@@ -47,6 +47,11 @@ import chess_pkg::*;
     logic [7:0] move_ridx;
     move_t move_rdata;
 
+    logic sc_we;
+    logic [7:0] sc_widx;
+    logic [5:0] sc_wdata;
+    logic [5:0] sc_rdata;
+
         search_fsm #(.PST_FILE(PST_FILE)) u_fsm (
         .clk(clk),
         .rst_n(rst_n),
@@ -89,7 +94,12 @@ import chess_pkg::*;
         .move_wdata(move_wdata),
         .move_rply(move_rply),
         .move_ridx(move_ridx),
-        .move_rdata(move_rdata)
+        .move_rdata(move_rdata),
+
+        .sc_we(sc_we),
+        .sc_widx(sc_widx),
+        .sc_wdata(sc_wdata),
+        .sc_rdata(sc_rdata)
     );
 
     movegen_top u_movegen (
@@ -131,7 +141,12 @@ import chess_pkg::*;
         .move_wdata(move_wdata),
         .move_rply(move_rply),
         .move_ridx(move_ridx),
-        .move_rdata(move_rdata)
+        .move_rdata(move_rdata),
+
+        .sc_we(sc_we),
+        .sc_widx(sc_widx),
+        .sc_wdata(sc_wdata),
+        .sc_rdata(sc_rdata)
     );
 
 
