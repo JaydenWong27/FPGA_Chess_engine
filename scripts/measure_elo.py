@@ -21,7 +21,7 @@ def open_engines(args):
     cmd = [sys.executable, str(ROOT / "host" / "uci.py"), "--depth", str(args.depth)]
     if args.port:
         cmd += ["--port", args.port]
-    ours = chess.engine.SimpleEngine.popen_uci(cmd)
+    ours = chess.engine.SimpleEngine.popen_uci(cmd, timeout=None)
 
     sf = chess.engine.SimpleEngine.popen_uci(args.stockfish)
     sf.configure({"UCI_LimitStrength": True, "UCI_Elo": args.elo})
