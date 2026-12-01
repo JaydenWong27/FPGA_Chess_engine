@@ -9,10 +9,12 @@ class Engine:
         self.link = link
         self.depth = depth
 
-    def best_move(self, board):
+    def best_move(self, board, depth=None):
+        if depth is None:
+            depth = self.depth
         pos_int = flatten(from_board(board))
 
-        word, score = self.link.search(pos_int, self.depth)
+        word, score = self.link.search(pos_int, depth)
 
         if word == 0:
             return None, score

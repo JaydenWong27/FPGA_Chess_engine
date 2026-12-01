@@ -3,6 +3,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import argparse
+import time
 import chess
 from host.link import Link, ModelLink
 from host.driver import Engine
@@ -21,6 +22,65 @@ def set_position(tokens):
         for m in rest[1:]:
             board.push_uci(m)
     return board
+
+GO_KEYS = ("wtime", "btime", "winc", "binc", "movetime", "movestogo", "depth")
+
+def parse_go(tokens):
+    opts = {}
+    i = 1
+    while i < len(tokens) - 1:
+        if tokens[i] in GO_KEYS:
+            opts[tokens[i]] = int(tokens[i + 1])
+            i += 2
+        else:
+            i += 1
+    return opts
+
+def time_budget(opts, white):
+    if "movetime" in opts:
+        return opts["movetime"] / 1000
+    left = opts.get("wtime" if white else "btime")
+    if left is None:
+        return None
+    inc = opts.get("winc" if white else "binc", 0)
+    mtg = opts.get("movestogo", 30)
+    budget = left / mtg + inc * 0.8
+    return min(budget, left * 0.5) / 1000
+
+MAX_DEPTH = 20
+
+def search_timed(engine, board, budget, fixed_depth):
+    if budget is None:
+        return engine.best_move(board, fixed_depth)
+
+    best = (None, 0)
+    start = time.monotonic()
+    prev = None
+
+    for d in range(1, MAX_DEPTH + 1):
+        t0 = time.monotonic()
+        try:
+            move, score = engine.best_move(board, d)
+        except Exception as e:
+            send(f"info string depth {d} failed: {e}")
+            break
+        took = time.monotonic() - t0
+        best = (move, score)
+        send(f"info depth {d} score cp {score} time {int(took * 1000)}")
+
+        if move is None:
+            break
+
+        factor = took/ prev if prev and prev > 0.001 else 6
+        factor = max(factor, 3)
+        used = time.monotonic() - start
+        if used + took * factor > budget:
+            break
+        prev = took
+
+    if best[0] is None and any(board.legal_moves):
+        best = (next(iter(board.legal_moves)), 0)
+    return best
 
 def main():
     ap = argparse.ArgumentParser()
@@ -49,8 +109,12 @@ def main():
         elif cmd == "position":
             board = set_position(tokens)
         elif cmd == "go":
-            move, score = engine.best_move(board)
-            send(f"info depth {args.depth} score cp {score}")
+            opts = parse_go(tokens)
+            if "depth" in opts:
+                budget, fixed = None, opts["depth"]
+            else:
+                budget, fixed = time_budget(opts, board.turn == chess.WHITE), args.depth
+            move, score = search_timed(engine, board, budget, fixed)
             send("bestmove " + (move.uci() if move else "0000"))
         elif cmd == "quit":
             break
