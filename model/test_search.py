@@ -1,6 +1,7 @@
 import chess
+import model.search as ms
 from model.reference import random_boards
-from model.search import negamax, alphabeta, search, Stats
+from model.search import negamax, alphabeta, search, Stats, order_moves
 from model.constants import MATE, INF, DRAW
 
 
@@ -51,3 +52,30 @@ def test_nodes_depth0_quiet():
     stats = Stats()
     search(chess.Board(), 0, stats)
     assert stats.nodes == 1
+
+def test_mvv_lva_order():
+    board = chess.Board("4k3/8/8/p2q4/1P6/8/8/3QK3 w - - 0 1")
+    moves = order_moves(board)
+    assert moves[0] == chess.Move.from_uci("d1d5")
+    assert moves[1] == chess.Move.from_uci("b4a5")
+
+def old_order(board):
+    return sorted(board.legal_moves,
+                  key=lambda m: (0 if ms.is_tactical(board, m) else 1, ms.hw_key(board, m)))
+
+
+def total_nodes(boards, depth):
+    n = 0
+    for b in boards:
+        st = Stats()
+        search(b, depth, st)
+        n += st.nodes
+    return name
+
+def test_mvv_lva_fwer_nodes(monkeypath):
+    boards = random_boards(20, seed=11)
+    new = total_nodes(boards, 2)
+    monkeypatch.setattr(ms, "order_moves", old_older)
+    old = total_nodes(boards, 2)
+    print(f"nodes: old {old}, mvv-lva {new}")
+    assert new < old
