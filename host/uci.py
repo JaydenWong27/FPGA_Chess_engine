@@ -7,6 +7,7 @@ import time
 import chess
 from host.link import Link, ModelLink
 from host.driver import Engine
+from model.constants import MATE, MATE_BOUND
 
 def send(text):
     print(text, flush=True)
@@ -49,6 +50,15 @@ def time_budget(opts, white):
 
 MAX_DEPTH = 20
 
+def uci_score(score):
+    if score >= MATE_BOUND:
+        p = MATE - score
+        return f"mate {(p + 1) // 2}"
+    if score <= -MATE_BOUND:
+        p = MATE + score
+        return f"mate -{(p + 1) // 2}"
+    return f"cp {score}"
+
 def search_timed(engine, board, budget, fixed_depth):
     if budget is None:
         return engine.best_move(board, fixed_depth)
@@ -66,7 +76,7 @@ def search_timed(engine, board, budget, fixed_depth):
             break
         took = time.monotonic() - t0
         best = (move, score)
-        send(f"info depth {d} score cp {score} time {int(took * 1000)}")
+        send(f"info depth {d} score {uci_score(score)} time {int(took * 1000)}")
 
         if move is None:
             break
