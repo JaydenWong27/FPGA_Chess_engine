@@ -1,7 +1,7 @@
 import chess
 import model.search as ms
 from model.reference import random_boards
-from model.search import negamax, alphabeta, search, Stats, order_moves
+from model.search import negamax, alphabeta, search, Stats, order_moves, qsearch
 from model.constants import MATE, INF, DRAW
 
 
@@ -79,3 +79,10 @@ def test_mvv_lva_fewer_nodes(monkeypatch):
     old = total_nodes(boards, 2)
     print(f"nodes: old {old}, mvv-lva {new}")
     assert new < old
+
+def test_qsearch_sees_mate_in_check():
+    board = chess.Board()
+    for m in ["f2f3", "e7e5", "g2g4", "d8h4"]
+        board.push_uci(m)
+    assert board.is_checkmate()
+    assert qsearch(board, -INF, INF,0) == -MATE

@@ -53,16 +53,27 @@ def qsearch(board, alpha, beta, ply, stats=None):
         stats.nodes += 1
 
     stand = evaluate(from_board(board))
-    if stand >= beta or ply == MAX_PLY - 1:
+    if ply == MAX_PLY - 1:                       
         return stand
 
-    best = stand
-    if stand > alpha:
-        alpha = stand
+    in_check = board.is_check()
 
-    for m in order_moves(board):
-        if not is_tactical(board, m):
-            continue
+    if in_check:
+        best = -INF                          
+    else:
+        if stand >= beta:
+            return stand
+        best = stand
+        if stand > alpha:
+            alpha = stand
+
+    moves = order_moves(board)
+    if in_check and not moves:                   
+        return -(MATE - ply)                               
+
+    for m in moves:
+        if not in_check and not is_tactical(board, m):
+            continue                              
         board.push(m)
         score = -qsearch(board, -beta, -alpha, ply + 1, stats)
         board.pop()
