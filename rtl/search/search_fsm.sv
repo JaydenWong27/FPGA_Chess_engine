@@ -93,6 +93,8 @@ logic [7:0] scan_j;
 logic [5:0] best_sc;
 logic [7:0] best_slot;
 
+logic chk;
+
 score_t result;
 
 position_t child_pos;
@@ -159,8 +161,8 @@ always_comb begin
 end
 
 assign stand = cur.pos.state.stm ? -cur.eval_w : cur.eval_w;
-assign keep = mg_move_valid && (!qs || tactical);
-assign stand_cut = (stand >= cur.beta) || (ply == MAX_PLY - 1);
+assign keep = mg_move_valid && (!qs || tactical || chk);
+assign stand_cut = (!chk && stand >= cur.beta) || (ply == MAX_PLY - 1);
 assign qs = (ply >= root_depth);
 assign tactical = mg_move.flags[2] | mg_move.flags[3];
 assign total = cur.ncap + cur.nquiet;
@@ -242,7 +244,8 @@ always_ff @(posedge clk) begin
                 end
             end
 
-            NODE: begin //decide if this is leaf, one clock and assign alreadypulse
+            NODE: begin 
+                chk <= in_check;
                 if (qs) begin
                     state <= QS_STAND;
                 end else begin
@@ -254,9 +257,11 @@ always_ff @(posedge clk) begin
                     result <= stand;
                     state <= RETURN;
                 end else begin
-                    cur.best <= stand;
-                    if (stand > cur.alpha)
-                        cur.alpha <= stand;
+                    if (!chk) begin
+                        cur.best <= stand;
+                        if (stand > cur.alpha)
+                            cur.alpha <= stand;
+                    end
                     state <= GEN;
                 end
             end
@@ -265,10 +270,10 @@ always_ff @(posedge clk) begin
                     if (tactical) cur.ncap   <= cur.ncap + 1;
                     else          cur.nquiet <= cur.nquiet + 1;
                 end
-                if (mg_done) begin
-                    if (total == 0) begin            // no (kept) moves
-                        if (qs)
+                    if (qs && !chk)
                             result <= cur.best;
+                        else
+                            result <= chk ? score_t'(-(MATE - ply)) : score_t'(DRAW);
                         else
                             result <= in_check ? score_t'(-(MATE - ply)) : score_t'(DRAW);
                         state <= RETURN;
