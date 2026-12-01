@@ -72,6 +72,8 @@ typedef enum logic [3:0] {
     QS_STAND,
     GEN,
     NEXT,
+    SCAN,
+    PICK,
     FETCH,
     PUSH,
     RETURN,
@@ -86,6 +88,10 @@ frame_t cur;
 
 logic [5:0] ply;
 logic [5:0] root_depth;
+
+logic [7:0] scan_j;
+logic [5:0] best_sc;
+logic [7:0] best_slot;
 
 score_t result;
 
@@ -170,15 +176,15 @@ assign move_wply = ply;
 assign move_widx = tactical ? cur.ncap : (8'd255 - cur.nquiet);
 assign move_wdata = mg_move;
 assign move_rply = ply;
-assign move_ridx = (cur.idx < cur.ncap) ? cur.idx : (8'd255 - (cur.idx - cur.ncap));
 assign frame_we = state == PUSH;
 assign frame_waddr = ply;
 assign frame_wdata = cur;
 assign frame_raddr = ply - 1;
 
-assign sc_we = 1'b0;
-assign sc_widx = '0;
-assign sc_wdata = '0;
+assign sc_we    = ((state == GEN) && keep && tactical)                
+               || ((state == FETCH) && (cur.idx < cur.ncap));       
+assign sc_widx  = (state == GEN) ? cur.ncap : best_slot;                    
+assign sc_wdata = (state == GEN) ? mvv : 6'd0;
 
 score_t up_score;
 score_t new_best;
@@ -191,6 +197,15 @@ always_comb begin
     new_best = (up_score > cur.best) ? up_score : cur.best;
     new_alpha = (up_score > cur.alpha) ? up_score : cur.alpha;
     cutoff = (new_alpha >= cur.beta);
+end
+
+always_comb begin
+    if (state == SCAN)
+        move_ridx = scan_j;
+    else if (state == PICK)
+        move_ridx = best_slot;
+    else
+        move_ridx = 8'd255 - (cur.idx - cur.ncap);
 end
 
 always_ff @(posedge clk) begin
@@ -264,12 +279,33 @@ always_ff @(posedge clk) begin
                 end
             end
             NEXT: begin
-                if (cur.idx == total) begin // every move has been tried
+                if (cur.idx == total) begin
                     result <= cur.best;
                     state <= RETURN;
+                end else if (cur.idx < cur.ncap) begin
+                    scan_j <= '0;
+                    best_sc <= '0;
+                    best_slot <= '0;
+                    state <= SCAN;
                 end else begin
                     state <= FETCH;
                 end
+            end
+
+            SCAN: begin
+                if (scan_j != 0 && sc_rdata > best_sc) begin
+                    best_sc <= sc_rdata;
+                    best_slot <= scan_j - 1;
+                end
+                if (scan_j == cur.ncap)
+                    state <= PICK;
+                else begin
+                    scan_j <= scan_j + 1;
+                end
+            end
+
+            PICK: begin
+                state <= FETCH;
             end
 
             FETCH: begin
