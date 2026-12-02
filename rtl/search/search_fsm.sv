@@ -95,6 +95,11 @@ logic [7:0] best_slot;
 
 logic chk;
 
+move_t killer1[0:MAX_PLY-1];
+move_t killer2 [0:MAX_PLY-1];
+logic is_k1, is_k2, front;
+logic cur_quiet;
+
 score_t result;
 
 position_t child_pos;
@@ -165,6 +170,10 @@ assign keep = mg_move_valid && (!qs || tactical || chk);
 assign stand_cut = (!chk && stand >= cur.beta) || (ply == MAX_PLY - 1);
 assign qs = (ply >= root_depth);
 assign tactical = mg_move.flags[2] | mg_move.flags[3];
+assign is_k1 = !qs && !tactical && (mg_move == killer1[ply]);
+assign is_k2 = !qs && !tactical && (mg_move == killer2[ply]) && !is_k1;
+assign front = tactical || is_k1 || is_k2;
+assign cur_quiet = !(cur.move.flags[2] | cur.move.flags[3]);
 assign total = cur.ncap + cur.nquiet;
 assign mg_pos = cur.pos;
 assign ev_pos = cur.pos;
@@ -175,7 +184,7 @@ assign ev_start = (state == ROOT_EVAL);
 assign done = state == DONE;
 assign move_we = (state == GEN) && keep;
 assign move_wply = ply;
-assign move_widx = tactical ? cur.ncap : (8'd255 - cur.nquiet);
+assign move_widx = front ? cur.ncap : (8'd255 - cur.nquiet);
 assign move_wdata = mg_move;
 assign move_rply = ply;
 assign frame_we = state == PUSH;
@@ -183,10 +192,10 @@ assign frame_waddr = ply;
 assign frame_wdata = cur;
 assign frame_raddr = ply - 1;
 
-assign sc_we    = ((state == GEN) && keep && tactical)                
+assign sc_we    = ((state == GEN) && keep && front)         
                || ((state == FETCH) && (cur.idx < cur.ncap));       
 assign sc_widx  = (state == GEN) ? cur.ncap : best_slot;                    
-assign sc_wdata = (state == GEN) ? mvv : 6'd0;
+assign sc_wdata = (state == GEN) ? (tactical ? mvv : (is_k1 ? 6'd2 : 6'd1)) : 6'd0;
 
 score_t up_score;
 score_t new_best;
@@ -229,6 +238,10 @@ always_ff @(posedge clk) begin
                     cur.eval_w <= '0;
                     ply <= '0;
                     root_depth <= depth;
+                    for (int i = 0; i < MAX_PLY; i++) begin
+                        killer1[i] <= '0;
+                        killer2[i] <= '0;
+                    end
                     state <= ROOT_EVAL;
                 end
             end
@@ -265,19 +278,19 @@ always_ff @(posedge clk) begin
                     state <= GEN;
                 end
             end
-            GEN: begin 
+            GEN: begin
                 if (keep) begin
-                    if (tactical) cur.ncap   <= cur.ncap + 1;
-                    else          cur.nquiet <= cur.nquiet + 1;
+                    if (front) cur.ncap   <= cur.ncap + 1;      // was: tactical  (see step 2)
+                    else       cur.nquiet <= cur.nquiet + 1;
                 end
-                    if (qs && !chk)
+                if (mg_done) begin
+                    if (total == 0) begin
+                        if (qs && !chk)
                             result <= cur.best;
                         else
                             result <= chk ? score_t'(-(MATE - ply)) : score_t'(DRAW);
-                        else
-                            result <= in_check ? score_t'(-(MATE - ply)) : score_t'(DRAW);
                         state <= RETURN;
-                    end else begin                   // there are moves
+                    end else begin
                         cur.idx <= '0;
                         state <= NEXT;
                     end
@@ -362,6 +375,12 @@ always_ff @(posedge clk) begin
                 if (cutoff) begin
                     result <= new_best;
                     state <= RETURN;
+
+                    if (!qs && cur_quiet && (cur.move != killer1[ply])) begin
+                        killer2[ply] <= killer1[ply];
+                        killer1[ply] <= cur.move;
+                    end
+                    
                 end else begin
                     state <= NEXT;
                 end
