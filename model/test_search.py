@@ -59,7 +59,7 @@ def test_mvv_lva_order():
     assert moves[0] == chess.Move.from_uci("d1d5")
     assert moves[1] == chess.Move.from_uci("b4a5")
 
-def old_order(board):
+def old_order(board, killers=None):
     return sorted(board.legal_moves,
                   key=lambda m: (0 if ms.is_tactical(board, m) else 1, ms.hw_key(board, m)))
 
@@ -86,3 +86,17 @@ def test_qsearch_sees_mate_in_check():
         board.push_uci(m)
     assert board.is_checkmate()
     assert qsearch(board, -INF, INF,0) == -MATE
+
+def test_killers_same_score_fewer_nodes():
+    boards = random_boards(10, seed=13)
+    with_k = without_k = 0
+    for b in boards:
+        s1 = Stats()
+        score_k, _ = search(b, 3, s1)
+        s2 = Stats()
+        score_n, _ = alphabeta(b, 3, 0, -INF, INF, s2)
+        assert score_k == score_n, b.fen()
+        with_k += s1.nodes
+        without_k += s2.nodes
+    print(f"nodes: no killers {without_k}, killers {with_k}")
+    assert with_k < without_k
